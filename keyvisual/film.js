@@ -14,7 +14,7 @@ export function setupFilm(ctx) {
   } = ctx;
   const { city, spots, center: C } = cityInfo;
   if (ctx.ground) { ctx.ground.material.color.set('#1e040a'); ctx.ground.material.envMap = scene.environment; ctx.ground.material.envMapIntensity = 0.1; ctx.ground.material.needsUpdate = true; }
-  const CROWN = new THREE.Vector3(1.2, 8.9, -1.2);
+  const CROWN = new THREE.Vector3(C.x, 9.4, C.z);   // above the gap between the two towers
 
   // ─── Sky dome (consistent from every orbit angle) ────────────────────────
   scene.background = null;
@@ -48,26 +48,24 @@ export function setupFilm(ctx) {
       const a = rand(0, Math.PI * 2), e = Math.asin(rand(Math.sin(eMin), Math.sin(eMax)));
       return [Math.cos(e) * Math.sin(a) * r, Math.sin(e) * r, Math.cos(e) * Math.cos(a) * r];
     };
-    for (let i = 0; i < 900; i++) {
-      const [x, y, z] = onDome(150, 0.08, 1.45), big = rand() < 0.12;
-      sparks.push({ x, y, z, size: big ? rand(4.5, 8.5) : rand(1.3, 3.2),
-        color: pick([P.cream, P.champagne, '#ffc46a', P.blush, P.cream]), intensity: big ? rand(1.2, 2.0) : rand(0.6, 1.3) });
+    // a light touch: a few soft stars, only a handful with points
+    for (let i = 0; i < 160; i++) {
+      const [x, y, z] = onDome(150, 0.12, 1.45), big = rand() < 0.05;
+      sparks.push({ x, y, z, size: big ? rand(3.0, 4.2) : rand(1.0, 2.0),
+        color: pick([P.cream, P.champagne, '#ffc46a', P.cream]), intensity: big ? rand(0.8, 1.1) : rand(0.35, 0.7) });
     }
-    for (let i = 0; i < 1600; i++) {
-      const [x, y, z] = onDome(160, 0.04, 1.5);
-      dust.push({ x, y, z, size: rand(0.5, 1.1), color: pick([P.cream, P.champagne, P.blush]), intensity: rand(0.4, 1.0) });
+    for (let i = 0; i < 520; i++) {
+      const [x, y, z] = onDome(160, 0.06, 1.5);
+      dust.push({ x, y, z, size: rand(0.45, 0.9), color: pick([P.cream, P.champagne, P.blush]), intensity: rand(0.25, 0.6) });
     }
-    scene.add(glowPoints(sparks, SPARK4, { twinkle: 0.6 }));
-    scene.add(glowPoints(dust, BOKEH, { twinkle: 0.8 }));
+    scene.add(glowPoints(sparks, SPARK4, { twinkle: 0.3 }));
+    scene.add(glowPoints(dust, BOKEH, { twinkle: 0.4 }));
   }
   // The guiding star, above and to the right of the Sheraton crown
   const guide = new THREE.Group();
-  guide.add(glowPoints([
-    { x: 0, y: 0, z: 0, size: 5.5, color: '#ffe6b0', intensity: 1.8 },
-    { x: 1.1, y: -1.2, z: 0, size: 1.5, color: '#ffd88c', intensity: 1.3 },
-  ], SPARK8, { twinkle: 0.15 }));
-  guide.add(glowPoints([{ x: 0, y: 0, z: 0, size: 4.2, color: '#ffb35c', intensity: 0.45 }], GLOW));
-  guide.position.set(7.2, 14.2, -5.5);
+  guide.add(glowPoints([{ x: 0, y: 0, z: 0, size: 3.0, color: '#ffe6b0', intensity: 1.0 }], SPARK8, { twinkle: 0.1 }));
+  guide.add(glowPoints([{ x: 0, y: 0, z: 0, size: 2.6, color: '#ffb35c', intensity: 0.22 }], GLOW));
+  guide.position.set(C.x + 6.6, 14.6, C.z - 5.0);
   scene.add(guide);
 
   // ─── "Gather" streams: golden light rising from every landmark to the crown ─
@@ -76,11 +74,11 @@ export function setupFilm(ctx) {
     const sources = spots.map((s) => {
       const p = s.obj.position.clone(); p.y = s.top * 0.85; return p;
     });
-    for (let i = 0; i < 14; i++) { // and from the streets in between
+    for (let i = 0; i < 3; i++) { // and from the streets in between
       const a = rand(0, Math.PI * 2), r = rand(9, 30);
       sources.push(new THREE.Vector3(C.x + Math.sin(a) * r, rand(0.5, 2.5), C.z + Math.cos(a) * r));
     }
-    const comets = 12, trail = 9, per = comets * trail, n = sources.length * per;
+    const comets = 3, trail = 10, per = comets * trail, n = sources.length * per;
     const aStart = new Float32Array(n * 3), aCtrl = new Float32Array(n * 3), aSeed = new Float32Array(n * 4), aColor = new Float32Array(n * 3);
     const col = new THREE.Color();
     let k = 0;
@@ -96,8 +94,8 @@ export function setupFilm(ctx) {
           aStart.set([s.x + sx, s.y + sy, s.z + sz], k * 3);
           aCtrl.set([mid.x + cx, mid.y + cy, mid.z + cz], k * 3);
           const f = i / trail;
-          aSeed.set([phase - i * 0.011, speed, (0.2 - f * 0.15), wob], k * 4); // phase, speed, size, wobble
-          col.set(hue).multiplyScalar((i === 0 ? 2.0 : 1.2) * (1 - f * 0.85));
+          aSeed.set([phase - i * 0.005, speed, (0.14 - f * 0.1), wob], k * 4); // phase, speed, size, wobble
+          col.set(hue).multiplyScalar((i === 0 ? 0.85 : 0.55) * (1 - f * 0.85));
           aColor.set([col.r, col.g, col.b], k * 3);
         }
       }
@@ -133,18 +131,6 @@ export function setupFilm(ctx) {
     streams.frustumCulled = false;
     scene.add(streams);
   }
-  // Crown halo that swells as the light gathers
-  const haloTex = (() => {
-    const c = ctx.makeCanvas(256, 256), g = c.getContext('2d');
-    const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  })();
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: '#ffbf6a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-  halo.position.copy(CROWN).add(new THREE.Vector3(0, 0.3, 0.4));
-  scene.add(halo);
-
   // ─── Lights-on cascade ───────────────────────────────────────────────────
   const lightGroups = [];
   const collect = (obj, at) => {
@@ -165,17 +151,21 @@ export function setupFilm(ctx) {
     return v;
   };
   const T = (x, y, z) => new THREE.Vector3(x, y, z);
+  // Camera seen from a compass bearing around the hotel (scene +z is south-west, the hotel's front).
+  // Bearings are unwrapped so the orbit turns one way: from the river side, north over Ba Son,
+  // round past the cathedral and the Opera House, and in to the hotel's front on Đồng Khởi.
+  const bearing = (b, r, y) => polar(225 - b, r, y);
   const shotKeys = [
-    { t: 0.0, p: polar(8, 48, 31), q: T(C.x + 6, 62, C.z - 40) },
-    { t: 3.6, p: polar(0, 42, 25), q: T(C.x, 5, C.z) },
-    { t: 7.2, p: polar(-38, 33, 17), q: T(C.x, 4.6, C.z) },
-    { t: 11.0, p: polar(-92, 27, 12.5), q: T(C.x, 4.6, C.z) },
-    { t: 14.8, p: polar(-150, 27, 11.5), q: T(C.x, 5.0, C.z) },
-    { t: 18.6, p: polar(-212, 26, 10.5), q: T(C.x, 5.2, C.z) },
-    { t: 22.4, p: polar(-285, 22, 9.5), q: T(C.x, 6.0, C.z) },
-    { t: 26.2, p: polar(-338, 24, 7.6), q: T(CROWN.x, 6.4, CROWN.z) },
-    { t: 29.2, p: T(-2.6, 5.0, 23.0), q: T(0.5, 6.0, -1.0) },
-    { t: 32.0, p: T(-2.3, 5.1, 22.0), q: T(0.5, 6.05, -1.0) },
+    { t: 0.0, p: bearing(150, 40, 44), q: T(C.x - 37, 70, C.z - 15) },   // sky over the river
+    { t: 3.6, p: bearing(125, 35, 26), q: T(C.x, 4, C.z) },              // tilt down from over Thủ Thiêm
+    { t: 7.2, p: bearing(80, 32, 14), q: T(C.x, 3.2, C.z) },             // across the Saigon River
+    { t: 11.0, p: bearing(25, 24, 13), q: T(C.x, 4.8, C.z) },            // Ba Son and Landmark 81 side
+    { t: 14.8, p: bearing(-30, 27, 12.5), q: T(C.x, 5.0, C.z) },         // cathedral and post office
+    { t: 18.6, p: bearing(-75, 27, 11.5), q: T(C.x, 5.2, C.z) },         // City Hall, Opera House
+    { t: 22.4, p: bearing(-108, 25, 10), q: T(C.x, 6.0, C.z) },          // over Bến Thành
+    { t: 26.2, p: bearing(-128, 21, 8), q: T(CROWN.x, 6.4, CROWN.z) },
+    { t: 29.2, p: T(C.x - 5.7, 4.8, 15.6), q: T(C.x - 0.4, 6.0, C.z) },  // hero: both towers from Đồng Khởi
+    { t: 32.0, p: T(C.x - 5.4, 4.9, 14.9), q: T(C.x - 0.4, 6.05, C.z) },
   ];
   // Between two orbit keys, add in-betweens every <= 20 degrees on the true arc: a spline through
   // keys far apart cuts the chord inside the ring and can fly the camera through a landmark.
@@ -311,14 +301,12 @@ export function setupFilm(ctx) {
     const u = uAt(t);
     camera.position.copy(pCurve.getPoint(u));
     camera.lookAt(qCurve.getPoint(u, tmp));
+    if (window.__view) { camera.position.fromArray(window.__view.p); camera.lookAt(tmp.fromArray(window.__view.q)); } // debug: fixed viewpoint
     for (const g of lightGroups) {
       const k = 0.12 + 0.88 * smooth(g.at, g.at + 0.9, t);
       for (const { m, base } of g.mats) m.emissiveIntensity = base * k;
     }
     gather.value = smooth(14.6, 17.5, t) * (1 - 0.72 * smooth(23.5, 27.5, t));
-    const h = 0.3 + 2.2 * gather.value * (0.9 + 0.1 * Math.sin(t * 3));
-    halo.scale.setScalar(2.2 + 3.2 * gather.value);
-    halo.material.opacity = Math.min(1, h * 0.35);
   }
 
   window.__film = { duration: FILM_DURATION };

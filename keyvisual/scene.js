@@ -103,6 +103,7 @@ function mixHex(a, b, t) {
   const c = A.map((v, i) => Math.round(v + (B[i] - v) * t));
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
+function stretch3(stops, h) { const top = stops[stops.length - 1][0]; return stops.map(([y, c]) => [y * h / top, c]); }
 function colorAtStops(stops, y) {
   if (y <= stops[0][0]) return mixHex(stops[0][1], stops[0][1], 0);
   for (let i = 1; i < stops.length; i++) {
@@ -472,101 +473,162 @@ scene.add(building);
 
 const TRIM = plainMaterial(P.champagne, { roughness: 0.32, metalness: 0.75, emissive: '#8a5a1c', emissiveIntensity: 0.55 });
 const ROOF = plainMaterial('#4a1020', { roughness: 0.8, metalness: 0.1 });
+const CAP = [TRIM, TRIM, ROOF, ROOF, TRIM, TRIM]; // roof-level cornices: gold edges, dark top (seen from the air in the film)
 
-// --- Main tower ---
-const MT = { x0: -0.6, x1: 3.0, z0: -2.4, z1: 0, top: 7.4, floors: 19 };
-{
-  const fh = MT.top / MT.floors;
-  const W = MT.x1 - MT.x0, D = MT.z1 - MT.z0;
+// Two towers, as in the hotel's own artwork: the Grand Opera Tower (left: rounded front corner,
+// oculus crown, roof terrace) and the taller Main Tower (right: stepped left edge, SHERATON crown),
+// joined by a lower podium with five round windows, a palm terrace and a glass entrance canopy.
+const FLOOR = 0.365;
+const LT = { x0: -3.55, x1: -1.05, z0: -2.5, z1: 0, floors: 20, r: 0.48 };
+LT.top = LT.floors * FLOOR;                       // 7.3
+const RT = { x0: 0.6, x1: 2.95, z0: -2.6, z1: 0, floors: 22 };
+RT.top = RT.floors * FLOOR;                       // 8.03
+const PD = { x0: -1.05, x1: 1.0, z0: -2.4, z1: 0.35, h: 3.05 };
+const HOTEL_CENTER = new THREE.Vector3(-0.3, 0, -1.3);   // between the towers (used by the film)
 
-  // Front face (+z)
-  const front = new Face(W, MT.top, 0).wallGradient();
-  for (let i = 0; i < MT.floors; i++) {
-    const v = i * fh;
-    front.hline(v, 0, W, 0.02);
-    // Section A: three arched pairs
-    for (const cu of [0.32, 0.71, 1.1]) front.pair(cu, v + 0.085);
-    // Section B: single window + four-pane balcony band
-    front.window(1.42, v + 0.085, 0.075, 0.22, { arch: true });
-    front.window(1.58, v + 0.085, 0.42, 0.2, { mullions: 3 });
-    // Section C: three arched pairs
-    for (const cu of [2.4, 2.84, 3.28]) front.pair(cu, v + 0.085);
-  }
-  front.vline(1.33, 0, MT.top, 0.03);
-  front.vline(2.08, 0, MT.top, 0.03);
-
-  // Left face (-x): narrow columns of tall single windows
-  const left = new Face(D, MT.top, 0).wallGradient();
-  for (let i = 0; i < MT.floors; i++) {
-    const v = i * fh;
-    left.hline(v, 0, D, 0.02);
-    for (const cu of [0.35, 0.85, 1.35, 1.85]) left.window(cu, v + 0.07, 0.13, 0.25, { mullions: 1 });
-  }
-  left.vline(1.1, 0, MT.top, 0.025);
-
-  const right = new Face(D, MT.top, 0, FILM ? 300 : 120).wallGradient();
-  for (let i = 0; i < MT.floors; i++) {
-    right.hline(i * fh, 0, D, 0.02);
-    if (FILM) for (const cu of [0.35, 0.85, 1.35, 1.85]) right.window(cu, i * fh + 0.07, 0.13, 0.25, { mullions: 1 });
-  }
-  let mBack = null;
-  if (FILM) {
-    const back = new Face(W, MT.top, 0, 220).wallGradient();
-    for (let i = 0; i < MT.floors; i++) {
-      back.hline(i * fh, 0, W, 0.02);
-      for (const cu of [0.32, 0.71, 1.1, 1.7, 2.4, 2.84, 3.28]) back.pair(cu, i * fh + 0.085);
+// One storey per FLOOR: a bright floor band, then a row of windows (taller glazing on the lowest floors).
+function towerFloors(face, floors, cols, { w = 0.17, h = 0.215, base = 2, bands = true } = {}) {
+  for (let i = 0; i < floors; i++) {
+    const v = i * FLOOR;
+    if (bands) face.hline(v, 0, face.w, 0.03);
+    const big = i < base;
+    for (const cu of cols) {
+      const ww = big ? w * 1.35 : w;
+      face.window(cu - ww / 2, v + (big ? 0.05 : 0.085), ww, big ? FLOOR - 0.09 : h, { mullions: big ? 1 : 0 });
     }
-    mBack = faceMaterial(back);
+  }
+  if (bands) face.hline(floors * FLOOR - 0.015, 0, face.w, 0.04);
+}
+const colsFor = (width, n, margin = 0.28) => Array.from({ length: n }, (_, i) => margin + (i * (width - 2 * margin)) / (n - 1));
+
+// --- Grand Opera Tower (left) ---
+{
+  const { x0, x1, z0, z1, top, floors, r } = LT;
+  const W = x1 - x0 - r, D = z1 - z0;
+  const front = new Face(W, top, 0).wallGradient();
+  towerFloors(front, floors, [0.27, 0.86, 1.31, 1.76]);
+  front.vline(0.56, 0, top, 0.04);                       // pilaster between the rounded bay and the main bay
+  const side = new Face(D - r, top, 0).wallGradient();
+  towerFloors(side, floors, colsFor(D - r, 4, 0.3));
+  const arc = r * Math.PI / 2;
+  const corner = new Face(arc, top, 0, 260).wallGradient();
+  towerFloors(corner, floors, [arc / 2], { w: 0.22 });
+  const inner = new Face(D, top, 0, FILM ? 220 : 90).wallGradient();
+  towerFloors(inner, floors, FILM ? colsFor(D, 4, 0.35) : [], { base: FILM ? 2 : 0 });
+  const back = FILM ? new Face(x1 - x0, top, 0, 200).wallGradient() : null;
+  if (back) towerFloors(back, floors, colsFor(x1 - x0, 5, 0.3));
+  const mF = faceMaterial(front), mS = faceMaterial(side), mC = faceMaterial(corner), mI = faceMaterial(inner);
+  const mB = back ? faceMaterial(back) : mI;
+  building.add(box(x0 + r, x1, 0, top, z0, z1, [mI, mS, ROOF, ROOF, mF, mB]));
+  building.add(box(x0, x0 + r, 0, top, z0, z1 - r, [mS, mS, ROOF, ROOF, mS, mB]));
+  const cyl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, top, 24, 1, true, -Math.PI / 2, Math.PI / 2), mC);
+  cyl.position.set(x0 + r, top / 2, z1 - r);
+  building.add(cyl);
+
+  // cornice following the rounded footprint
+  const cornice = (y, t, grow) => {
+    building.add(box(x0 + r, x1 + grow, y, y + t, z0 - grow, z1 + grow, CAP));
+    building.add(box(x0 - grow, x0 + r, y, y + t, z0 - grow, z1 - r, CAP));
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(r + grow, r + grow, t, 24, 1, false, -Math.PI / 2, Math.PI / 2), TRIM);
+    c.position.set(x0 + r, y + t / 2, z1 - r);
+    building.add(c);
+  };
+  cornice(top - 0.02, 0.07, 0.05);
+
+  // Drum crown over the rounded bay, with the round oculus window
+  const dy0 = top + 0.05, dy1 = top + 0.78, dh = dy1 - dy0, bay = 0.56;
+  const df = new Face(bay, dh, dy0, 500).wallGradient();
+  {
+    const cx = df.X(bay / 2), cy = df.Y(dh * 0.5), R = df.S(0.165);
+    df.b.fillStyle = '#2a0710'; df.b.beginPath(); df.b.arc(cx, cy, R, 0, Math.PI * 2); df.b.fill();
+    const grad = df.g.createRadialGradient(cx, cy + R * 0.3, R * 0.1, cx, cy, R);
+    grad.addColorStop(0, '#ffe2a6'); grad.addColorStop(1, '#ff9e55');
+    df.g.fillStyle = grad; df.g.beginPath(); df.g.arc(cx, cy, R, 0, Math.PI * 2); df.g.fill();
+    for (const [ctx2, col] of [[df.b, '#f8dea5'], [df.g, '#a06a24']]) {
+      ctx2.lineWidth = df.S(0.03); ctx2.strokeStyle = col;
+      ctx2.beginPath(); ctx2.arc(cx, cy, R, 0, Math.PI * 2); ctx2.stroke();
+      ctx2.lineWidth = df.S(0.014);
+      ctx2.beginPath(); ctx2.arc(cx, cy, R * 1.35, Math.PI, 0); ctx2.stroke();      // arched hood over the oculus
+    }
+  }
+  const dc = new Face(arc, dh, dy0, 300).wallGradient();
+  dc.window(arc / 2 - 0.09, 0.18, 0.18, 0.4, { arch: true });
+  const ds = new Face(D - r, dh, dy0, 200).wallGradient();
+  ds.window(0.5, 0.18, 0.16, 0.4, { arch: true }); ds.window(1.2, 0.18, 0.16, 0.4, { arch: true });
+  const mDF = faceMaterial(df, { emissiveIntensity: 1.8 }), mDC = faceMaterial(dc), mDS = faceMaterial(ds);
+  building.add(box(x0 + r, x0 + r + bay, dy0, dy1, z0, z1, [mDS, mDS, ROOF, ROOF, mDF, mDS]));
+  building.add(box(x0, x0 + r, dy0, dy1, z0, z1 - r, [mDS, mDS, ROOF, ROOF, mDS, mDS]));
+  const dcyl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, dh, 24, 1, true, -Math.PI / 2, Math.PI / 2), mDC);
+  dcyl.position.set(x0 + r, dy0 + dh / 2, z1 - r);
+  building.add(dcyl);
+  cornice(dy1, 0.06, 0.05);
+  // rounded parapet cap on the drum (the soft curve in the artwork)
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 0.9, 24, 12, Math.PI, Math.PI / 2, 0, Math.PI / 2), TRIM);
+  cap.scale.set(1, 0.45, 1);
+  cap.position.set(x0 + r, dy1 + 0.06, z1 - r);
+  building.add(cap);
+
+  // Roof terrace: glazed pavilion set back behind a railing
+  const tx0 = x0 + r + bay + 0.12;
+  const tf = new Face(x1 - 0.12 - tx0, 0.36, top + 0.05, 300).fill('#3b0a17');
+  tf.window(0.05, 0.04, x1 - 0.22 - tx0, 0.27, { mullions: 4 });
+  building.add(box(tx0, x1 - 0.12, top + 0.05, top + 0.41, z0 + 0.3, z1 - 0.32, [ROOF, ROOF, ROOF, ROOF, faceMaterial(tf, { emissiveIntensity: 1.6 }), ROOF]));
+  building.add(box(tx0 - 0.05, x1 + 0.02, top + 0.41, top + 0.45, z0 + 0.25, z1 - 0.27, CAP));
+  building.add(box(x0 + r + bay, x1, top + 0.18, top + 0.21, z1 - 0.03, z1, TRIM));       // railing
+}
+
+// --- Main Tower (right) ---
+{
+  const { x0, x1, z0, z1, top, floors } = RT;
+  const W = x1 - x0, D = z1 - z0;
+  const front = new Face(W, top, 0).wallGradient();
+  towerFloors(front, floors, colsFor(W, 5, 0.26));
+  const rightF = new Face(D, top, 0, FILM ? 260 : 120).wallGradient();
+  towerFloors(rightF, floors, colsFor(D, 5, 0.3));
+  const leftF = new Face(D, top, 0, 200).wallGradient();
+  towerFloors(leftF, floors, colsFor(D, 5, 0.3));
+  const back = FILM ? new Face(W, top, 0, 200).wallGradient() : null;
+  if (back) towerFloors(back, floors, colsFor(W, 5, 0.26));
+  const mF = faceMaterial(front), mR = faceMaterial(rightF), mL = faceMaterial(leftF), mB = back ? faceMaterial(back) : mR;
+  building.add(box(x0, x1, 0, top, z0, z1, [mR, mL, ROOF, ROOF, mF, mB]));
+  building.add(box(x0 - 0.05, x1 + 0.05, top - 0.02, top + 0.05, z0 - 0.05, z1 + 0.05, CAP));
+
+  // Stepped left edge: two narrow slabs, each a little lower and further back
+  for (const s of [{ x0: 0.3, x1: 0.6, zf: -0.2, top: top - 0.3 }, { x0: 0.0, x1: 0.3, zf: -0.45, top: top - 0.62 }]) {
+    const n = Math.round(s.top / FLOOR);
+    const fF = new Face(s.x1 - s.x0, s.top, 0, 300).wallGradient();
+    towerFloors(fF, n, [0.15], { w: 0.12 });
+    const fS = new Face(s.zf - z0, s.top, 0, 220).wallGradient();
+    towerFloors(fS, n, colsFor(s.zf - z0, 4, 0.3), { w: 0.14 });
+    const mFF = faceMaterial(fF), mFS = faceMaterial(fS);
+    building.add(box(s.x0, s.x1, 0, s.top, z0, s.zf, [mFS, mFS, ROOF, ROOF, mFF, mFS]));
+    building.add(box(s.x0 - 0.03, s.x1 + 0.03, s.top, s.top + 0.05, z0 - 0.03, s.zf + 0.04, CAP));
   }
 
-  const mFront = faceMaterial(front), mLeft = faceMaterial(left), mRight = faceMaterial(right);
-  building.add(box(MT.x0, MT.x1, 0, MT.top, MT.z0, MT.z1, [mRight, mLeft, ROOF, ROOF, mFront, mBack || mRight]));
-
-  // Ledge between floors and crown
-  building.add(box(MT.x0 - 0.06, MT.x1 + 0.06, MT.top - 0.03, MT.top + 0.05, MT.z0 - 0.06, MT.z1 + 0.06, TRIM));
-
-  // Crown band with signage
-  const CR = { y0: MT.top + 0.05, y1: MT.top + 0.95 };
+  // Crown band with the SHERATON sign
+  const CR = { y0: top + 0.05, y1: top + 0.78 };
   const ch = CR.y1 - CR.y0;
   const crown = new Face(W + 0.04, ch, CR.y0, 600).wallGradient();
-  // inset burgundy sign panel
-  crown.rect(0.08, 0.1, W - 0.12, ch - 0.2, '#3b0a17', '#000');
-  crown.hline(0.1, 0.08, W - 0.04, 0.02);
-  crown.hline(ch - 0.1, 0.08, W - 0.04, 0.02);
-  crown.vline(0.08, 0.1, ch - 0.1, 0.02);
-  crown.vline(W - 0.04, 0.1, ch - 0.1, 0.02);
+  crown.rect(0.07, 0.09, W - 0.1, ch - 0.18, '#3b0a17', '#000');
+  crown.hline(0.09, 0.07, W - 0.03, 0.02); crown.hline(ch - 0.09, 0.07, W - 0.03, 0.02);
+  crown.vline(0.07, 0.09, ch - 0.09, 0.02); crown.vline(W - 0.03, 0.09, ch - 0.09, 0.02);
   drawSheratonSign(crown, W + 0.04, ch);
-  const crownLeft = new Face(D + 0.04, ch, CR.y0, 300).wallGradient();
-  crownLeft.rect(0.1, 0.1, D - 0.16, ch - 0.2, '#4a0f1c');
-  crownLeft.hline(0.1, 0.1, D - 0.06, 0.02); crownLeft.hline(ch - 0.1, 0.1, D - 0.06, 0.02);
-  building.add(box(MT.x0 - 0.02, MT.x1 + 0.02, CR.y0, CR.y1, MT.z0 - 0.02, MT.z1 + 0.02, [
-    faceMaterial(crownLeft, { emissiveIntensity: 1.8 }), faceMaterial(crownLeft, { emissiveIntensity: 1.8 }), ROOF, ROOF,
-    faceMaterial(crown, { emissiveIntensity: 2.2 }), ROOF,
-  ]));
-  // Cornice on top
-  building.add(box(MT.x0 - 0.08, MT.x1 + 0.08, CR.y1, CR.y1 + 0.07, MT.z0 - 0.08, MT.z1 + 0.08, TRIM));
+  const crownSide = new Face(D + 0.04, ch, CR.y0, 300).wallGradient();
+  crownSide.rect(0.1, 0.09, D - 0.16, ch - 0.18, '#4a0f1c');
+  crownSide.hline(0.09, 0.1, D - 0.06, 0.02); crownSide.hline(ch - 0.09, 0.1, D - 0.06, 0.02);
+  const mCS = faceMaterial(crownSide, { emissiveIntensity: 1.8 });
+  building.add(box(x0 - 0.02, x1 + 0.02, CR.y0, CR.y1, z0 - 0.02, z1 + 0.02, [mCS, mCS, ROOF, ROOF, faceMaterial(crown, { emissiveIntensity: 2.2 }), mCS]));
+  building.add(box(x0 - 0.07, x1 + 0.07, CR.y1, CR.y1 + 0.07, z0 - 0.07, z1 + 0.07, CAP));
 
-  // Corner piers framing the facade (rise above the crown, as in the line art)
-  const pierTop = CR.y1 + 0.32;
-  const pierFace = (withWindows) => {
-    const f = new Face(0.36, pierTop, 0, 300).wallGradient();
-    for (let i = 0; i < MT.floors; i++) {
-      f.hline(i * fh, 0, 0.36, 0.02);
-      if (withWindows) f.pair(0.18, i * fh + 0.085, { w: 0.06, gap: 0.02 });
-    }
-    f.hline(MT.top, 0, 0.36, 0.03);
-    f.rect(0.06, MT.top + 0.15, 0.24, pierTop - MT.top - 0.3, 'rgba(59,10,23,0.85)', 'rgba(90,50,10,0.3)');
-    f.hline(pierTop - 0.03, 0, 0.36, 0.04);
-    return faceMaterial(f);
-  };
-  const pierR = pierFace(true), pierL = pierFace(false);
-  building.add(box(MT.x1 - 0.02, MT.x1 + 0.34, 0, pierTop, MT.z1 - 0.36, MT.z1 + 0.1, [pierR, pierR, ROOF, ROOF, pierR, pierR]));
-  building.add(box(MT.x0 - 0.36, MT.x0 + 0.02, 0, pierTop, MT.z1 - 0.36, MT.z1 + 0.1, [pierL, pierL, ROOF, ROOF, pierL, pierL]));
-  building.add(box(MT.x1 - 0.06, MT.x1 + 0.38, pierTop, pierTop + 0.06, MT.z1 - 0.4, MT.z1 + 0.14, TRIM));
-  building.add(box(MT.x0 - 0.4, MT.x0 + 0.06, pierTop, pierTop + 0.06, MT.z1 - 0.4, MT.z1 + 0.14, TRIM));
-  // vertical gold edge trims on the visible corners
-  building.add(box(MT.x0 - 0.39, MT.x0 - 0.35, 0, pierTop, MT.z1 + 0.08, MT.z1 + 0.12, TRIM));
-  building.add(box(MT.x1 + 0.33, MT.x1 + 0.37, 0, pierTop, MT.z1 + 0.08, MT.z1 + 0.12, TRIM));
+  // Corner pier on the right edge, rising just above the crown
+  const pierTop = CR.y1 + 0.3;
+  const pf = new Face(0.3, pierTop, 0, 300).wallGradient();
+  for (let i = 0; i < floors; i++) pf.hline(i * FLOOR, 0, 0.3, 0.03);
+  pf.rect(0.06, top + 0.15, 0.18, pierTop - top - 0.3, 'rgba(59,10,23,0.85)', 'rgba(90,50,10,0.3)');
+  const mP = faceMaterial(pf);
+  building.add(box(x1 - 0.02, x1 + 0.28, 0, pierTop, z1 - 0.34, z1 + 0.08, [mP, mP, ROOF, ROOF, mP, mP]));
+  building.add(box(x1 - 0.06, x1 + 0.32, pierTop, pierTop + 0.06, z1 - 0.38, z1 + 0.12, CAP));
+  building.add(box(x1 + 0.27, x1 + 0.31, 0, pierTop, z1 + 0.06, z1 + 0.1, TRIM));
 }
 
 // Official Sheraton marks (from assets/sheraton-saigon-logo.png), recoloured to glowing gold.
@@ -582,148 +644,85 @@ function drawSheratonSign(face, w, h) {
   const { b, g } = face;
   const cy = face.Y(h / 2);
   // S roundel — exact artwork, horizontal lock-up as on the tower crown
-  const rH = face.S(h * 0.72), rW = rH * (LOGO.roundel.width / LOGO.roundel.height);
-  const rx = face.X(0.5) - rW / 2, ry = cy - rH / 2;
+  const rH = face.S(h * 0.7), rW = rH * (LOGO.roundel.width / LOGO.roundel.height);
+  const rx = face.X(0.2), ry = cy - rH / 2;
   b.drawImage(tintedMask(LOGO.roundel, '#f8dea5', rW, rH), rx, ry);
   g.drawImage(tintedMask(LOGO.roundel, '#ffd88c', rW, rH), rx, ry);
-  // SHERATON wordmark — fitted between the roundel and the right pier
-  const x0 = face.X(0.98), x1 = face.X(w - 0.26);
+  // SHERATON wordmark — fitted between the roundel and the right edge
+  const x0 = rx + rW + face.S(0.12), x1 = face.X(w - 0.18);
   const wW = x1 - x0, wH = wW * (LOGO.wordmark.height / LOGO.wordmark.width);
   b.drawImage(tintedMask(LOGO.wordmark, '#f8dea5', wW, wH), x0, cy - wH / 2);
   g.drawImage(tintedMask(LOGO.wordmark, '#ffdc96', wW, wH), x0, cy - wH / 2);
 }
 
-// --- Rear tower (with the oculus crown) ---
-const RT = { x0: -3.5, x1: -0.8, z0: -5.0, z1: -2.55, top: 6.1, floors: 16 };
-{
-  const fh = RT.top / RT.floors;
-  const W = RT.x1 - RT.x0, D = RT.z1 - RT.z0;
-  const front = new Face(W, RT.top, 0).wallGradient();
-  for (let i = 0; i < RT.floors; i++) {
-    const v = i * fh;
-    front.hline(v, 0, W, 0.02);
-    front.window(0.2, v + 0.08, 0.13, 0.2, { mullions: 1 });
-    for (const cu of [0.95, 1.6, 2.25]) front.pair(cu, v + 0.08);
-  }
-  front.vline(0.52, 0, RT.top, 0.03);
-  const left = new Face(D, RT.top, 0).wallGradient();
-  for (let i = 0; i < RT.floors; i++) {
-    const v = i * fh;
-    left.hline(v, 0, D, 0.02);
-    for (const cu of [0.45, 1.05, 1.65, 2.2]) left.window(cu - 0.06, v + 0.08, 0.12, 0.22);
-  }
-  const mF = faceMaterial(front), mL = faceMaterial(left);
-  building.add(box(RT.x0, RT.x1, 0, RT.top, RT.z0, RT.z1, [mL, mL, ROOF, ROOF, mF, mL]));
-  building.add(box(RT.x0 - 0.05, RT.x1 + 0.05, RT.top - 0.03, RT.top + 0.05, RT.z0 - 0.05, RT.z1 + 0.05, TRIM));
-
-  // Crown with the round oculus window
-  const c0 = RT.top + 0.05, c1 = RT.top + 0.85, ch = c1 - c0;
-  const cf = new Face(W, ch, c0, 500).wallGradient();
-  cf.vline(0.52, 0, ch, 0.03);
-  cf.window(0.12, 0.14, 0.1, 0.5, { arch: true });
-  cf.window(0.29, 0.14, 0.1, 0.5, { arch: true });
-  {
-    const cx = cf.X(1.55), cy = cf.Y(ch / 2), r = cf.S(0.27);
-    cf.b.fillStyle = '#2a0710'; cf.b.beginPath(); cf.b.arc(cx, cy, r, 0, Math.PI * 2); cf.b.fill();
-    const grad = cf.g.createRadialGradient(cx, cy + r * 0.3, r * 0.1, cx, cy, r);
-    grad.addColorStop(0, '#ffe2a6'); grad.addColorStop(1, '#ff9e55');
-    cf.g.fillStyle = grad; cf.g.beginPath(); cf.g.arc(cx, cy, r, 0, Math.PI * 2); cf.g.fill();
-    for (const [ctx, col] of [[cf.b, '#f8dea5'], [cf.g, '#a06a24']]) {
-      ctx.lineWidth = cf.S(0.035); ctx.strokeStyle = col;
-      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-      ctx.lineWidth = cf.S(0.012);
-      ctx.beginPath(); ctx.arc(cx, cy, r * 1.22, 0, Math.PI * 2); ctx.stroke();
-    }
-    cf.hline(ch / 2, 0.52, 1.24, 0.016); cf.hline(ch / 2, 1.86, W, 0.016);
-  }
-  cf.window(2.25, 0.25, 0.12, 0.16);
-  const cl = new Face(D, ch, c0, 300).wallGradient();
-  cl.window(0.9, 0.18, 0.14, 0.42, { arch: true }); cl.window(1.35, 0.18, 0.14, 0.42, { arch: true });
-  const mCF = faceMaterial(cf, { emissiveIntensity: 1.8 }), mCL = faceMaterial(cl);
-  building.add(box(RT.x0, RT.x1, c0, c1, RT.z0, RT.z1, [mCL, mCL, ROOF, ROOF, mCF, mCL]));
-  building.add(box(RT.x0 - 0.07, RT.x1 + 0.07, c1, c1 + 0.07, RT.z0 - 0.07, RT.z1 + 0.07, TRIM));
-  // rounded parapet cap over the left bay (soft curve from the illustration)
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, D, 24, 1, false, Math.PI / 2, Math.PI), TRIM);
-  cap.rotation.set(Math.PI / 2, 0, 0);
-  cap.position.set(RT.x0 + 0.28, c1 + 0.07, (RT.z0 + RT.z1) / 2);
-  cap.scale.set(1, 1, 0.55);
-  building.add(cap);
-}
-
-// --- Podium: colonial colonnade, arcade, side block ---
+// --- Podium between the towers: five round windows, palm terrace, glass canopy ---
 const PODIUM_STOPS = [[0, '#7a2a33'], [0.7, '#b06a50'], [1.4, '#d9a46a'], [2.0, '#e8c387']];
 {
-  // Colonial building with columns (left)
-  const p1 = { x0: -5.1, x1: -1.7, z0: 0.9, z1: 2.8, h: 1.5 };
-  const f1 = new Face(p1.x1 - p1.x0, p1.h, 0, 300).wallGradient(PODIUM_STOPS);
-  for (let i = 0; i < 7; i++) {
-    const u = 0.3 + i * 0.47;
-    f1.window(u - 0.09, 0.12, 0.18, 0.5, { arch: true, mullions: 1 });
-    f1.window(u - 0.08, 0.78, 0.16, 0.32, { mullions: 1 });
+  const { x0, x1, z0, z1, h } = PD;
+  const W = x1 - x0;
+  const f = new Face(W, h, 0, 320).wallGradient(stretch3(PODIUM_STOPS, h));
+  f.window(0.12, 0.05, W - 0.24, 0.92, { mullions: 7 });                      // lobby glass
+  for (const v of [1.22, 1.82]) for (const cu of colsFor(W, 4, 0.32)) f.window(cu - 0.17, v, 0.34, 0.42, { mullions: 1 });
+  for (const v of [1.1, 1.72, 2.36, h - 0.05]) f.hline(v, 0, W, 0.035);
+  for (const cu of colsFor(W, 5, 0.3)) {                                       // the five portholes
+    const cx = f.X(cu), cy = f.Y(2.7), R = f.S(0.105);
+    f.b.fillStyle = '#2a0710'; f.b.beginPath(); f.b.arc(cx, cy, R, 0, Math.PI * 2); f.b.fill();
+    const gr = f.g.createRadialGradient(cx, cy, 0, cx, cy, R);
+    gr.addColorStop(0, '#ffe8b8'); gr.addColorStop(1, '#ffae5e');
+    f.g.fillStyle = gr; f.g.beginPath(); f.g.arc(cx, cy, R, 0, Math.PI * 2); f.g.fill();
+    for (const [ctx2, col] of [[f.b, '#f8dea5'], [f.g, '#a06a24']]) { ctx2.lineWidth = f.S(0.025); ctx2.strokeStyle = col; ctx2.beginPath(); ctx2.arc(cx, cy, R, 0, Math.PI * 2); ctx2.stroke(); }
   }
-  f1.hline(0.7, 0, p1.x1 - p1.x0, 0.025);
-  const m1 = faceMaterial(f1, { emissiveIntensity: 2.0 });
-  const side1 = faceMaterial(new Face(p1.z1 - p1.z0, p1.h, 0, 120).wallGradient(PODIUM_STOPS));
-  building.add(box(p1.x0, p1.x1, 0, p1.h, p1.z0, p1.z1, [side1, side1, ROOF, ROOF, m1, side1]));
-  const colMat = plainMaterial('#f1d29a', { roughness: 0.45, metalness: 0.35, emissive: '#5a3410', emissiveIntensity: 0.35 });
-  for (let i = 0; i < 8; i++) {
-    const x = p1.x0 + 0.22 + i * ((p1.x1 - p1.x0 - 0.44) / 7);
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 1.18, 20), colMat);
-    col.position.set(x, 0.59 + 0.04, p1.z1 + 0.28);
-    building.add(col);
-  }
-  building.add(box(p1.x0 - 0.05, p1.x1 + 0.05, 0, 0.06, p1.z1, p1.z1 + 0.5, TRIM));
-  building.add(box(p1.x0 - 0.05, p1.x1 + 0.05, 1.22, 1.38, p1.z1 - 0.05, p1.z1 + 0.45, TRIM));
-  building.add(box(p1.x0 + 0.4, p1.x1 - 0.4, p1.h, p1.h + 0.18, p1.z0 + 0.3, p1.z1 - 0.1, ROOF));
-  // low pediment
-  const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.6, 3, 1), TRIM);
-  ped.rotation.set(0, 0, Math.PI / 2);
-  ped.scale.set(0.45, 1, 1);
-  ped.position.set((p1.x0 + p1.x1) / 2, 1.5, p1.z1 + 0.2);
-  building.add(ped);
+  const side = faceMaterial(new Face(z1 - z0, h, 0, 120).wallGradient(stretch3(PODIUM_STOPS, h)));
+  building.add(box(x0, x1, 0, h, z0, z1, [side, side, ROOF, ROOF, faceMaterial(f, { emissiveIntensity: 1.9 }), side]));
+  building.add(box(x0 - 0.02, x1 + 0.02, h, h + 0.1, z1 - 0.07, z1 + 0.03, TRIM));      // terrace parapet
 
-  // Arcade building (centre)
-  const p2 = { x0: -1.6, x1: 2.9, z0: 0.5, z1: 2.5, h: 1.35 };
-  const f2 = new Face(p2.x1 - p2.x0, p2.h, 0, 300).wallGradient(PODIUM_STOPS);
-  for (let i = 0; i < 10; i++) {
-    const u = 0.28 + i * 0.44;
-    f2.window(u - 0.11, 0.1, 0.22, 0.48, { arch: true, mullions: 1 });
-    f2.window(u - 0.08, 0.72, 0.16, 0.36, { arch: true });
+  // glass entrance canopy on slim posts
+  const glass = new THREE.MeshStandardMaterial({ color: '#ffd9a0', emissive: '#ffb86a', emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.3, transparent: true, opacity: 0.75 });
+  building.add(box(x0 - 0.3, x1 + 0.3, 1.0, 1.06, z1, z1 + 1.05, glass));
+  for (const [a, bb, c, d] of [[x0 - 0.32, x1 + 0.32, z1 + 1.03, z1 + 1.08], [x0 - 0.32, x0 - 0.27, z1, z1 + 1.08], [x1 + 0.27, x1 + 0.32, z1, z1 + 1.08]]) {
+    building.add(box(a, bb, 0.98, 1.1, c, d, TRIM));
   }
-  f2.hline(0.64, 0, p2.x1 - p2.x0, 0.03);
-  f2.hline(p2.h - 0.06, 0, p2.x1 - p2.x0, 0.05);
-  const m2 = faceMaterial(f2, { emissiveIntensity: 2.0 });
-  const side2 = faceMaterial(new Face(p2.z1 - p2.z0, p2.h, 0, 120).wallGradient(PODIUM_STOPS));
-  building.add(box(p2.x0, p2.x1, 0, p2.h, p2.z0, p2.z1, [side2, side2, ROOF, ROOF, m2, side2]));
-  building.add(box(p2.x0 - 0.04, p2.x1 + 0.04, p2.h, p2.h + 0.06, p2.z0 - 0.04, p2.z1 + 0.06, TRIM));
-  // twin gables like the line art's roofline
-  for (const gx of [-0.6, 1.9]) {
-    const gable = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.5, 3, 1), TRIM);
-    gable.rotation.set(Math.PI / 2, 0, Math.PI / 2);
-    gable.scale.set(1, 1, 0.5);
-    gable.position.set(gx, p2.h + 0.12, p2.z1 - 0.2);
-    building.add(gable);
+  for (const k of [0.25, 0.5, 0.75]) building.add(box(x0 - 0.3 + k * (W + 0.6) - 0.01, x0 - 0.3 + k * (W + 0.6) + 0.01, 1.06, 1.08, z1, z1 + 1.05, TRIM));
+  for (const px of [x0 - 0.28, x1 + 0.28]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.0, 8), TRIM);
+    post.position.set(px, 0.5, z1 + 1.0);
+    building.add(post);
   }
 
-  // Side block (right)
-  const p3 = { x0: 3.05, x1: 5.4, z0: -0.8, z1: 1.7, h: 1.85 };
+  // palms on the terrace
+  const trunkMat = plainMaterial('#3a1a12', { roughness: 0.9 });
+  const frondMat = plainMaterial('#1d3a26', { roughness: 0.8, metalness: 0.05, emissive: '#3a2a08', emissiveIntensity: 0.25 });
+  const frondGeo = new THREE.SphereGeometry(1, 10, 6);
+  for (const [k, px] of colsFor(W, 5, 0.22).entries()) {
+    const ph = 0.5 + (k % 2) * 0.12, pz = -0.55 - (k % 2) * 0.35;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.03, ph, 6), trunkMat);
+    trunk.position.set(x0 + px, h + ph / 2, pz);
+    building.add(trunk);
+    for (let j = 0; j < 8; j++) {
+      const a = (j / 8) * Math.PI * 2 + k;
+      const fr = new THREE.Mesh(frondGeo, frondMat);
+      fr.scale.set(0.2, 0.018, 0.045);
+      fr.position.set(x0 + px + Math.cos(a) * 0.15, h + ph - 0.04, pz + Math.sin(a) * 0.15);
+      fr.rotation.set(0, -a, -0.45);
+      building.add(fr);
+    }
+  }
+}
+
+// Neighbouring low buildings either side
+{
+  const p3 = { x0: 3.45, x1: 5.7, z0: -0.8, z1: 1.2, h: 1.85 };
   const f3 = new Face(p3.x1 - p3.x0, p3.h, 0, 300).wallGradient(PODIUM_STOPS);
-  for (let r = 0; r < 4; r++) for (let c = 0; c < 7; c++) {
-    f3.window(0.14 + c * 0.32, 0.1 + r * 0.43, 0.2, 0.28, { mullions: 1 });
-  }
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 7; c++) f3.window(0.14 + c * 0.31, 0.1 + r * 0.43, 0.2, 0.28, { mullions: 1 });
   for (let r = 1; r < 4; r++) f3.hline(r * 0.43 + 0.04, 0, p3.x1 - p3.x0, 0.02);
-  const m3 = faceMaterial(f3, { emissiveIntensity: 2.0 });
   const side3 = faceMaterial(new Face(p3.z1 - p3.z0, p3.h, 0, 120).wallGradient(PODIUM_STOPS));
-  building.add(box(p3.x0, p3.x1, 0, p3.h, p3.z0, p3.z1, [side3, side3, ROOF, ROOF, m3, side3]));
-  building.add(box(p3.x0 - 0.04, p3.x1 + 0.04, p3.h, p3.h + 0.06, p3.z0 - 0.04, p3.z1 + 0.04, TRIM));
-
-  // Far-left low block
-  const p4 = { x0: -6.4, x1: -5.15, z0: 0.6, z1: 2.4, h: 1.05 };
+  building.add(box(p3.x0, p3.x1, 0, p3.h, p3.z0, p3.z1, [side3, side3, ROOF, ROOF, faceMaterial(f3, { emissiveIntensity: 2.0 }), side3]));
+  building.add(box(p3.x0 - 0.04, p3.x1 + 0.04, p3.h, p3.h + 0.06, p3.z0 - 0.04, p3.z1 + 0.04, CAP));
+  const p4 = { x0: -6.6, x1: -4.3, z0: -0.6, z1: 1.0, h: 1.3 };
   const f4 = new Face(p4.x1 - p4.x0, p4.h, 0, 300).wallGradient(PODIUM_STOPS);
-  for (let c = 0; c < 3; c++) for (let r = 0; r < 2; r++) f4.window(0.12 + c * 0.38, 0.12 + r * 0.45, 0.2, 0.3, { mullions: 1 });
-  const m4 = faceMaterial(f4, { emissiveIntensity: 2.0 });
-  building.add(box(p4.x0, p4.x1, 0, p4.h, p4.z0, p4.z1, [side3, side3, ROOF, ROOF, m4, side3]));
-
+  for (let c = 0; c < 6; c++) for (let r = 0; r < 2; r++) f4.window(0.12 + c * 0.36, 0.12 + r * 0.55, 0.2, 0.36, { mullions: 1 });
+  building.add(box(p4.x0, p4.x1, 0, p4.h, p4.z0, p4.z1, [side3, side3, ROOF, ROOF, faceMaterial(f4, { emissiveIntensity: 2.0 }), side3]));
+  building.add(box(p4.x0 - 0.04, p4.x1 + 0.04, p4.h, p4.h + 0.06, p4.z0 - 0.04, p4.z1 + 0.04, CAP));
   // Street curb line
   building.add(box(-7.5, 7.5, 0, 0.07, 3.2, 3.45, TRIM));
 }
@@ -867,10 +866,10 @@ function treeSurfacePoint(t, a, push = 0) {
   tree.add(stars);
   // little four-point glints twinkling across the branches
   const glints = [];
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 26; i++) {   // just a few: a light touch of sparkle
     const t = rand(0.05, 0.92), a = camAngle + rand(-1.4, 1.4);
     const p = treeSurfacePoint(t, a, 0.3);
-    glints.push({ x: p.x, y: p.y, z: p.z, size: rand(0.22, 0.46), color: pick([P.cream, '#ffe2a8', '#ffd27a']), intensity: rand(0.6, 1.1) });
+    glints.push({ x: p.x, y: p.y, z: p.z, size: rand(0.2, 0.36), color: pick([P.cream, '#ffe2a8', '#ffd27a']), intensity: rand(0.45, 0.8) });
   }
   tree.add(glowPoints(glints, SPARK4, { twinkle: 0.7 }));
 
@@ -895,7 +894,7 @@ function treeSurfacePoint(t, a, push = 0) {
   topper.lookAt(camera.position.clone().sub(tree.position).setY(topY + 1));
   tree.add(topper);
   tree.add(glowPoints([{ x: 0, y: topY, z: 0.25, size: 1.8, color: '#ffb44f', intensity: 0.35 }], GLOW, { depthTest: false }));
-  tree.add(glowPoints([{ x: 0, y: topY, z: 0.3, size: 2.4, color: '#ffe1a0', intensity: 0.8 }], SPARK4, { depthTest: false, twinkle: 0.2 }));
+  tree.add(glowPoints([{ x: 0, y: topY, z: 0.3, size: 1.8, color: '#ffe1a0', intensity: 0.6 }], SPARK4, { depthTest: false, twinkle: 0.2 }));
 }
 
 function puffyStarGeometry(outer, inner, depth) {
@@ -953,9 +952,10 @@ if (FILM) {
   const { buildCity } = await import('./landmarks.js');
   cityInfo = buildCity({
     THREE, Face, faceMaterial, plainMaterial, glowPoints, rand, pick, P, TRIM, ROOF, GLOW, BOKEH, makeCanvas, canvasTexture,
-    timeUniform, pointScale,
+    timeUniform, pointScale, center: HOTEL_CENTER,
   });
   scene.add(cityInfo.city);
+  window.__cityDebug = () => cityInfo.spots.map((sp) => ({ name: sp.name, ry: sp.obj.rotation.y, at: [sp.obj.position.x, sp.obj.position.z].map((v) => +v.toFixed(1)), box: [sp.box.min.x, sp.box.max.x, sp.box.min.z, sp.box.max.z, sp.box.max.y].map((v) => +v.toFixed(1)) }));
 }
 
 // ─── Ground: polished plaza with a soft mirrored reflection ────────────────
@@ -998,44 +998,41 @@ let GROUND = null;
   scene.add(streetLight);
 }
 
-// ─── Sky full of stars (the film builds its own all-round sky) ─────────────
+// ─── Starry sky, kept to a light touch (the film builds its own all-round sky) ─
 if (!FILM) {
   const sky = [];
-  for (let i = 0; i < 300; i++) {
-    const big = rng() < 0.14;
+  for (let i = 0; i < 130; i++) {
+    const big = rng() < 0.05;
     sky.push({
       x: rand(-42, 42), y: rand(6, 46), z: rand(-48, -36),
-      size: big ? rand(1.4, 2.6) : rand(0.35, 1.0),
+      size: big ? rand(1.0, 1.6) : rand(0.3, 0.8),
       color: pickWeighted([[P.cream, 4], [P.champagne, 4], ['#ffc46a', 2], [P.blush, 1.5]]),
-      intensity: big ? rand(1.3, 2.2) : rand(0.6, 1.4),
+      intensity: big ? rand(0.9, 1.3) : rand(0.4, 0.9),
       alpha: big ? 1 : rand(0.5, 1),
     });
   }
-  scene.add(glowPoints(sky, SPARK4, { twinkle: 0.6 }));
+  scene.add(glowPoints(sky, SPARK4, { twinkle: 0.3 }));
   // tiny distant dust stars
   const dust = [];
-  for (let i = 0; i < 500; i++) {
-    dust.push({ x: rand(-60, 60), y: rand(4, 60), z: rand(-60, -45), size: rand(0.12, 0.3), color: pick([P.cream, P.champagne, P.blush]), intensity: rand(0.4, 1.1) });
+  for (let i = 0; i < 260; i++) {
+    dust.push({ x: rand(-60, 60), y: rand(4, 60), z: rand(-60, -45), size: rand(0.12, 0.26), color: pick([P.cream, P.champagne, P.blush]), intensity: rand(0.3, 0.7) });
   }
-  scene.add(glowPoints(dust, BOKEH, { twinkle: 0.8 }));
+  scene.add(glowPoints(dust, BOKEH, { twinkle: 0.4 }));
 
   // The guiding star from the line art, top-right of the tower
-  scene.add(glowPoints([
-    { x: 6.4, y: 11.2, z: -3, size: 4.2, color: '#ffe6b0', intensity: 1.8 },
-    { x: 7.2, y: 10.2, z: -3, size: 1.2, color: '#ffd88c', intensity: 1.4 },
-  ], SPARK8, { depthTest: false, twinkle: 0.15 }));
-  scene.add(glowPoints([{ x: 6.4, y: 11.2, z: -3, size: 3.2, color: '#ffb35c', intensity: 0.45 }], GLOW, { depthTest: false }));
+  scene.add(glowPoints([{ x: 6.4, y: 11.2, z: -3, size: 2.8, color: '#ffe6b0', intensity: 1.1 }], SPARK8, { depthTest: false, twinkle: 0.1 }));
+  scene.add(glowPoints([{ x: 6.4, y: 11.2, z: -3, size: 2.4, color: '#ffb35c', intensity: 0.25 }], GLOW, { depthTest: false }));
 }
 
 // Floating out-of-focus bokeh + gold dust in the foreground air
 if (!FILM) {
   const orbs = [];
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 12; i++) {
     const side = rng() < 0.5 ? -1 : 1;
     orbs.push({
       x: side < 0 ? rand(-13, -8) : rand(3, 7), y: rand(0.3, 9), z: rand(9, 13),
-      size: rand(0.35, 1.0), color: pickWeighted([['#ffc46a', 3], [P.rose, 1.5], [P.champagne, 2], ['#ff5a6a', 1]]),
-      intensity: rand(0.35, 0.8), alpha: rand(0.25, 0.6),
+      size: rand(0.35, 0.9), color: pickWeighted([['#ffc46a', 3], [P.rose, 1.5], [P.champagne, 2], ['#ff5a6a', 1]]),
+      intensity: rand(0.25, 0.55), alpha: rand(0.2, 0.5),
     });
   }
   scene.add(glowPoints(orbs, BOKEH, { twinkle: 0.2 }));

@@ -3,15 +3,18 @@
 A real-time 3D build of the Sheraton Saigon towers, adapted from the hotel's gold line-art
 illustration, styled after the dreamy "Christmas tree" mood reference:
 
-- **Building in 3D**: main tower with the *SHERATON* crown sign (the official S roundel and
-  wordmark, traced from the hotel's logo artwork so the S is exactly the brand's), corner piers,
-  the rear tower with its round oculus crown, and the colonial colonnade / arcade podium. Every
-  window is modelled and lit.
+- **Both towers in 3D, clearly separate**: the Grand Opera Tower on the left (rounded corner,
+  drum crown with the round oculus, roof terrace) and the taller Main Tower on the right (stepped
+  left edge, corner pier, and the *SHERATON* crown sign with the official S roundel and wordmark,
+  traced from the hotel's logo artwork so the S is exactly the brand's). Between them is the
+  podium with its five round windows, terrace palms and glass entrance canopy. Every window is
+  modelled and lit, with the horizontal floor bands of the real facades.
 - **Burgundy → gold gradient**: facades run from deep burgundy at street level to gold at the
   crown, under a burgundy night sky.
 - **Christmas tree with lots of stars**: about 120 puffy gold star ornaments, a glowing star
-  topper, bokeh bulbs in gold, garnet, rose and champagne, a bead garland, twinkling glints and
-  gifts. A guiding 8-point star (from the line art) sits above it in a sky full of stars.
+  topper, bokeh bulbs in gold, garnet, rose and champagne, a bead garland and gifts. Sparkle
+  elsewhere is kept to a light touch: a guiding 8-point star (from the line art), a few soft
+  stars and a handful of glints.
 - **Mood-reference look**: soft-focus lens diffusion, bloom and halation, film grain, lifted
   burgundy blacks, vignette, and a wet-plaza reflection.
 
@@ -29,10 +32,10 @@ H.264 + AAC, made for Reels, Stories and TikTok.
 | Time | What happens |
 |---|---|
 | 0–2 s | Fade up on a starry burgundy sky; a harp glissando |
-| 2–4 s | The camera tilts down to the Sheraton, whose windows light first, then the landmarks of Saigon one by one |
-| 4–15 s | A slow orbit around the Sheraton at the centre of the city: Opera House, City Hall, Notre-Dame Cathedral, Central Post Office, Ben Thanh Market, Bitexco Financial Tower and Landmark 81, with streets of lamps and moving traffic |
-| 15–23 s | Ribbons of gold light rise from every landmark and the streets, and *gather above* the Sheraton's crown |
-| 23–28 s | **GATHER ABOVE SAIGON** appears as the camera settles on the towers and the Christmas tree |
+| 2–4 s | From over Thủ Thiêm, the camera tilts down across the Saigon River to the Sheraton, whose windows light first, then the landmarks of Saigon one by one |
+| 4–22 s | A slow orbit around the Sheraton at the centre of the city, in true geography: across the river with Bitexco Financial Tower to the south; north past the Ba Son Bridge and Landmark 81; west past Notre-Dame Cathedral, the Central Post Office, City Hall and the Opera House; then over Bến Thành Market. Streets of lamps, moving traffic and boats on the river |
+| 15–27 s | Fine threads of gold light drift from every landmark and *gather above* the Sheraton, between its two towers |
+| 23–28 s | **GATHER ABOVE SAIGON** appears as the camera settles in front of both towers and the Christmas tree, Landmark 81 and the Ba Son Bridge on the skyline |
 | 27–32 s | The Sheraton Saigon Grand Opera Hotel logo lockup; the carol ends on "…a happy New Year" |
 
 **Music**: an original arrangement of *We Wish You a Merry Christmas*, a traditional English
@@ -40,8 +43,37 @@ carol in the public domain. It is synthesised from scratch by `music/compose.py`
 celesta, harp, strings, waltz bass, sleigh bells and hall reverb), so it uses no samples or
 third-party recordings and is cleared for social use. The phrases are timed to the picture.
 
-The landmarks are stylised low-poly impressions arranged in a ring around the hotel for the
-story; distances and positions are not to scale.
+### Geography and accuracy
+
+The landmarks are stylised (burgundy-to-gold lighting, simplified detail), but their placement,
+orientation, proportions and defining features follow the real buildings:
+
+- **True directions**: each landmark stands on its real compass bearing from the Sheraton
+  (88 Đồng Khởi), from map coordinates (`MAP` in `landmarks.js`). The scene's axes follow
+  District 1's street grid (Đồng Khởi and Nguyễn Huệ run one way, Lê Lợi the other).
+- **Compressed distances**: distances are compressed on a log scale (`compress`) so District 1
+  fits around the hotel; the near-to-far order is kept. Landmark 81, 3 km away, stands out on the
+  skyline on its true bearing, as it is seen from Đồng Khởi.
+- **True proportions**: buildings share one scale (≈ 10.7 m per unit). Bitexco (262 m) and
+  Landmark 81 (461 m) are shown at 0.6× so the Sheraton stays the hero; their height ratio is
+  kept, and Landmark 81 is still the tallest.
+- **Real front faces**: the Opera House faces south-west down Lê Lợi. City Hall faces
+  south-east down Nguyễn Huệ, and Notre-Dame faces south-east down Đồng Khởi. The Central Post
+  Office stands on the north-east side of the cathedral square, facing it. Bến Thành's
+  clock-tower gate faces the Quách Thị Trang roundabout, and Bitexco's helipad is on its south
+  side.
+- **Defining features**:
+
+  | Landmark | Modelled features |
+  |---|---|
+  | Opera House | Ivory facade; the great arch over three entrance arches; two statues flanking the arch; lyre crest; auditorium roof behind |
+  | City Hall | Yellow two-storey palace; mansard-roofed end pavilions; clock tower with its curved square dome, lantern and flagpole |
+  | Notre-Dame | Red brick; twin bell towers with slate spires and crosses; rose window and three portals; Latin-cross nave with transept and apse; the Our Lady statue in front |
+  | Post Office | Yellow facade with white trim; clock over three arched entrances under an arched pediment; end pavilions; vaulted hall roof |
+  | Bến Thành | Ochre gate with a big arch; square clock tower with clocks on three faces; low market halls behind |
+  | Bitexco | Lotus-bud tower on an elliptical plan, with a slanted pointed crown and the helipad cantilevered at three-quarter height |
+  | Landmark 81 | A bundle of square tubes stepping up to the tallest at the centre, with lit corner lines and crown |
+  | River and bridge | The Saigon River follows its real course along District 1, with Thủ Thiêm across it still mostly open land. The Ba Son Bridge crosses where it really does: a cable-stayed bridge with its single curved pylon on the Thủ Thiêm bank |
 
 ## Files
 
@@ -49,7 +81,7 @@ story; distances and positions are not to scale.
 keyvisual/
 ├── index.html        page shell (fonts, import map)
 ├── scene.js          the whole scene: building, tree, sky, lights, post-processing
-├── landmarks.js      film only: Saigon landmarks, city blocks, street lamps, traffic
+├── landmarks.js      film only: Saigon landmarks on true bearings, Saigon River, Ba Son Bridge, streets, traffic
 ├── film.js           film only: camera path, lights-on cascade, gathering light, titles
 ├── render.js         headless renderer for the stills → renders/*.jpg (+ lossless .png masters)
 ├── render-film.js    headless renderer for the film → renders/*.mp4 (needs ffmpeg)
@@ -97,7 +129,10 @@ FROM=20 TO=26 node render-film.js     # just one stretch of the timeline
 | Tree size & position | `TREE` |
 | Dreamy look (softness, halation, grain, vignette) | `DreamPass` uniforms `uSoft`, `uHalation`, `uGrain`, `uVignette` |
 | Glow amount | `UnrealBloomPass(…, strength, radius, threshold)` |
-| Film camera path & timing | `keys` in `film.js` (time → camera position, look-at) |
+| Film camera path & timing | `shotKeys` in `film.js` (time → compass bearing, distance, height, look-at) |
 | Title & logo timing, wording | `TITLE_AT`, `LOGO_AT`, `drawLine('GATHER ABOVE', …)` in `film.js` |
-| Landmark positions around the hotel | `place(name, obj, angle°, radius)` calls in `landmarks.js` |
+| Landmark positions (metres north / east of the hotel) | `MAP` in `landmarks.js` |
+| How much District 1 is compressed | `compress` in `landmarks.js` |
+| Which way each landmark faces (compass bearing) | `place(name, obj, position, bearing)` calls in `landmarks.js` |
+| Amount of sparkle (stars, glints, light threads) | sky and glints in `scene.js`; stars, guiding star and `comets` in `film.js` |
 | Music tempo, cues, mix | `BPM`, `START` and the gains in `music/compose.py` |
