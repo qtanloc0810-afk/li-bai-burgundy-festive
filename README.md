@@ -19,3 +19,10 @@ star-covered Christmas tree, and a dreamy soft-focus film look. Source, renders 
 [`keyvisual/`](./keyvisual/README.md).
 
 ![Sheraton Saigon festive key visual](./keyvisual/renders/sheraton-saigon-festive-poster.jpg)
+
+### Film: *Gather Above Saigon*
+
+A 32-second 9:16 animation for social: the Sheraton at the centre of Saigon's landmarks, lights
+gathering above its crown, set to an original arrangement of the public-domain carol *We Wish You
+a Merry Christmas*:
+[`keyvisual/renders/gather-above-saigon-9x16.mp4`](./keyvisual/renders/gather-above-saigon-9x16.mp4).

@@ -8,6 +8,8 @@
 //   ?frame=5.5              horizontal framing in world units (smaller = closer crop)
 //   ?seed=7                 re-shuffle the lights, stars and lit windows
 //   ?raw=1                  skip the dreamy post-processing (debug)
+//   ?film=1&play=1          play the 'GATHER ABOVE SAIGON' film in the browser (click to start, with music)
+//   ?film=1                 film mode for render-film.js (frames via window.__renderFrame(t))
 
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -26,12 +28,23 @@ const SEED = Number(params.get('seed')) || 2026;
 const RAW = params.get('raw') === '1'; // skip post-processing (debug)
 const LAYOUT = params.get('layout') || 'right'; // where the Christmas tree stands: 'left' | 'right'
 const HALF_WIDTH = Number(params.get('frame')) || 6.4; // world units visible either side of the target
+const FILM = params.get('film') === '1'; // the 'GATHER ABOVE SAIGON' animation (film.js)
+const PLAY = params.get('play') === '1'; // with film=1: play it in real time in the browser
 
-// The signage is painted into a texture, so the wordmark font must be ready first.
-await Promise.all([
+// The signage is painted into textures, so the official logo art and fonts must be ready first.
+const loadImage = (src) => new Promise((resolve, reject) => {
+  const img = new Image();
+  img.onload = () => resolve(img); img.onerror = reject; img.src = src;
+});
+const [LOGO_ROUNDEL, LOGO_WORDMARK, LOGO_LOCKUP] = await Promise.all([
+  loadImage('./assets/logo-roundel.png'),
+  loadImage('./assets/logo-wordmark.png'),
+  loadImage('./assets/logo-lockup.png'),
+  document.fonts.load('300 100px Montserrat'),
   document.fonts.load('500 100px Montserrat'),
   document.fonts.load('600 100px Montserrat'),
-]).catch(() => {});
+]);
+const LOGO = { roundel: LOGO_ROUNDEL, wordmark: LOGO_WORDMARK, lockup: LOGO_LOCKUP };
 
 // ─── Palette ────────────────────────────────────────────────────────────────
 const P = {
@@ -491,11 +504,23 @@ const MT = { x0: -0.6, x1: 3.0, z0: -2.4, z1: 0, top: 7.4, floors: 19 };
   }
   left.vline(1.1, 0, MT.top, 0.025);
 
-  const right = new Face(D, MT.top, 0, 120).wallGradient();
-  for (let i = 0; i < MT.floors; i++) right.hline(i * fh, 0, D, 0.02);
+  const right = new Face(D, MT.top, 0, FILM ? 300 : 120).wallGradient();
+  for (let i = 0; i < MT.floors; i++) {
+    right.hline(i * fh, 0, D, 0.02);
+    if (FILM) for (const cu of [0.35, 0.85, 1.35, 1.85]) right.window(cu, i * fh + 0.07, 0.13, 0.25, { mullions: 1 });
+  }
+  let mBack = null;
+  if (FILM) {
+    const back = new Face(W, MT.top, 0, 220).wallGradient();
+    for (let i = 0; i < MT.floors; i++) {
+      back.hline(i * fh, 0, W, 0.02);
+      for (const cu of [0.32, 0.71, 1.1, 1.7, 2.4, 2.84, 3.28]) back.pair(cu, i * fh + 0.085);
+    }
+    mBack = faceMaterial(back);
+  }
 
   const mFront = faceMaterial(front), mLeft = faceMaterial(left), mRight = faceMaterial(right);
-  building.add(box(MT.x0, MT.x1, 0, MT.top, MT.z0, MT.z1, [mRight, mLeft, ROOF, ROOF, mFront, mRight]));
+  building.add(box(MT.x0, MT.x1, 0, MT.top, MT.z0, MT.z1, [mRight, mLeft, ROOF, ROOF, mFront, mBack || mRight]));
 
   // Ledge between floors and crown
   building.add(box(MT.x0 - 0.06, MT.x1 + 0.06, MT.top - 0.03, MT.top + 0.05, MT.z0 - 0.06, MT.z1 + 0.06, TRIM));
@@ -544,55 +569,28 @@ const MT = { x0: -0.6, x1: 3.0, z0: -2.4, z1: 0, top: 7.4, floors: 19 };
   building.add(box(MT.x1 + 0.33, MT.x1 + 0.37, 0, pierTop, MT.z1 + 0.08, MT.z1 + 0.12, TRIM));
 }
 
+// Official Sheraton marks (from assets/sheraton-saigon-logo.png), recoloured to glowing gold.
+function tintedMask(img, color, w, h) {
+  const c = makeCanvas(Math.round(w), Math.round(h)), g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, 0, 0, c.width, c.height);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+  return c;
+}
 function drawSheratonSign(face, w, h) {
   const { b, g } = face;
   const cy = face.Y(h / 2);
-  // Laurel roundel with S
-  const cx = face.X(0.5), R = face.S(0.27);
-  for (const ctx of [b, g]) {
-    ctx.save();
-    ctx.strokeStyle = ctx === b ? '#f6d99a' : '#ffd88c';
-    ctx.fillStyle = ctx === b ? '#f6d99a' : '#ffd88c';
-    ctx.lineWidth = R * 0.07;
-    ctx.beginPath(); ctx.arc(cx, cy, R * 0.66, 0, Math.PI * 2); ctx.stroke();
-    // laurel wreath: two branches rising from the bottom, open at the top
-    const leaves = 10;
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < leaves; i++) {
-        const a = Math.PI / 2 + side * (0.25 + (i / (leaves - 1)) * 2.3); // canvas angle (y down): π/2 = bottom
-        for (const lean of [-1, 1]) {
-          const rr = R * (0.86 + lean * 0.075);
-          const lx = cx + Math.cos(a) * rr, ly = cy + Math.sin(a) * rr;
-          ctx.save();
-          ctx.translate(lx, ly);
-          ctx.rotate(a + Math.PI / 2 - side * 0.55 * lean - side * 0.6);
-          ctx.beginPath(); ctx.ellipse(0, 0, R * 0.045, R * 0.11, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.restore();
-        }
-      }
-    }
-    ctx.font = `600 ${Math.round(R * 0.95)}px Montserrat, Inter, sans-serif`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('S', cx, cy + R * 0.04);
-    ctx.restore();
-  }
-  // Wordmark
-  const text = 'SHERATON';
-  const capH = face.S(h * 0.36);
-  for (const ctx of [b, g]) {
-    ctx.save();
-    ctx.fillStyle = ctx === b ? '#f8deA5' : '#ffdc96';
-    ctx.font = `500 ${Math.round(capH * 1.38)}px Montserrat, Inter, sans-serif`;
-    ctx.textBaseline = 'middle';
-    // letter-spaced, fitted between u = 0.95 and u = w - 0.25
-    const x0 = face.X(0.98), x1 = face.X(w - 0.28);
-    const widths = [...text].map((ch) => ctx.measureText(ch).width);
-    const total = widths.reduce((s, v) => s + v, 0);
-    const spacing = (x1 - x0 - total) / (text.length - 1);
-    let x = x0;
-    [...text].forEach((ch, i) => { ctx.fillText(ch, x, cy + capH * 0.04); x += widths[i] + spacing; });
-    ctx.restore();
-  }
+  // S roundel — exact artwork, horizontal lock-up as on the tower crown
+  const rH = face.S(h * 0.72), rW = rH * (LOGO.roundel.width / LOGO.roundel.height);
+  const rx = face.X(0.5) - rW / 2, ry = cy - rH / 2;
+  b.drawImage(tintedMask(LOGO.roundel, '#f8dea5', rW, rH), rx, ry);
+  g.drawImage(tintedMask(LOGO.roundel, '#ffd88c', rW, rH), rx, ry);
+  // SHERATON wordmark — fitted between the roundel and the right pier
+  const x0 = face.X(0.98), x1 = face.X(w - 0.26);
+  const wW = x1 - x0, wH = wW * (LOGO.wordmark.height / LOGO.wordmark.width);
+  b.drawImage(tintedMask(LOGO.wordmark, '#f8dea5', wW, wH), x0, cy - wH / 2);
+  g.drawImage(tintedMask(LOGO.wordmark, '#ffdc96', wW, wH), x0, cy - wH / 2);
 }
 
 // --- Rear tower (with the oculus crown) ---
@@ -949,14 +947,26 @@ function puffyStarGeometry(outer, inner, depth) {
   }
 }
 
+// ─── Saigon landmarks around the Sheraton (film only) ─────────────────────
+let cityInfo = null;
+if (FILM) {
+  const { buildCity } = await import('./landmarks.js');
+  cityInfo = buildCity({
+    THREE, Face, faceMaterial, plainMaterial, glowPoints, rand, pick, P, TRIM, ROOF, GLOW, BOKEH, makeCanvas, canvasTexture,
+    timeUniform, pointScale,
+  });
+  scene.add(cityInfo.city);
+}
+
 // ─── Ground: polished plaza with a soft mirrored reflection ────────────────
+let GROUND = null;
 {
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400),
+  const ground = GROUND = new THREE.Mesh(new THREE.PlaneGeometry(400, 400),
     new THREE.MeshStandardMaterial({ color: '#2e0711', roughness: 0.6, metalness: 0.1, transparent: true, opacity: 0.87 }));
   ground.rotation.x = -Math.PI / 2;
   ground.renderOrder = -1;
   scene.add(ground);
-  for (const src of [building, tree]) {
+  for (const src of [building, tree, ...(cityInfo ? [cityInfo.city] : [])]) {
     const mirror = src.clone();
     mirror.scale.y = -1;
     mirror.position.y = -src.position.y;
@@ -988,8 +998,8 @@ function puffyStarGeometry(outer, inner, depth) {
   scene.add(streetLight);
 }
 
-// ─── Sky full of stars ─────────────────────────────────────────────────────
-{
+// ─── Sky full of stars (the film builds its own all-round sky) ─────────────
+if (!FILM) {
   const sky = [];
   for (let i = 0; i < 300; i++) {
     const big = rng() < 0.14;
@@ -1018,7 +1028,7 @@ function puffyStarGeometry(outer, inner, depth) {
 }
 
 // Floating out-of-focus bokeh + gold dust in the foreground air
-{
+if (!FILM) {
   const orbs = [];
   for (let i = 0; i < 26; i++) {
     const side = rng() < 0.5 ? -1 : 1;
@@ -1146,7 +1156,28 @@ updatePointScale();
 // ─── Run ────────────────────────────────────────────────────────────────────
 window.__capture = (type = 'image/png', quality) => renderer.domElement.toDataURL(type, quality);
 
-if (INTERACTIVE) {
+if (FILM) {
+  const { setupFilm, FILM_DURATION } = await import('./film.js');
+  const film = setupFilm({
+    THREE, scene, camera, renderer, composer, dream, timeUniform, updatePointScale, pointScale,
+    W, H, building, tree, cityInfo, LOGO, glowPoints, GLOW, BOKEH, SPARK4, SPARK8, P, rand, pick, ground: GROUND, makeCanvas,
+  });
+  if (PLAY) {
+    // Real-time preview with the soundtrack: click to start, click again to restart.
+    renderer.domElement.style.display = 'none';
+    const view = film.out;
+    view.style.cssText = 'height:100vh;width:auto;max-width:100vw;object-fit:contain;display:block;margin:0 auto;cursor:pointer';
+    document.body.appendChild(view);
+    const audio = new Audio('./music/carol.mp3');
+    let start = null;
+    view.addEventListener('click', () => { start = performance.now(); audio.currentTime = 0; audio.play().catch(() => {}); });
+    renderer.setAnimationLoop(() => {
+      const t = start === null ? 0 : Math.min(FILM_DURATION, (performance.now() - start) / 1000);
+      film.update(t); composer.render(); film.overlay(start === null ? 3.0 : t);
+    });
+  }
+  window.__done = true;
+} else if (INTERACTIVE) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(CAM_TARGET);
   controls.enableDamping = true;
