@@ -1,0 +1,13 @@
+{
+  "name": "sheraton-saigon-festive-keyvisual",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "node serve.js",
+    "render": "node render.js"
+  },
+  "dependencies": {
+    "@fontsource/montserrat": "5.3.1",
+    "three": "0.187.0"
+  }
+}
