@@ -1,14 +1,22 @@
 # Sheraton Saigon — Festive 3D Key Visual (Burgundy & Gold)
 
-A real-time 3D build of the Sheraton Saigon towers, adapted from the hotel's gold line-art
-illustration, styled after the dreamy "Christmas tree" mood reference:
+A real-time 3D build of the Sheraton Saigon towers, modelled on the hotel's own campaign artwork
+(the front of the hotel as seen from Đồng Khởi), styled after the dreamy "Christmas tree" mood
+reference:
 
-- **Both towers in 3D, clearly separate**: the Grand Opera Tower on the left (rounded corner,
-  drum crown with the round oculus, roof terrace) and the taller Main Tower on the right (stepped
-  left edge, corner pier, and the *SHERATON* crown sign with the official S roundel and wordmark,
-  traced from the hotel's logo artwork so the S is exactly the brand's). Between them is the
-  podium with its five round windows, terrace palms and glass entrance canopy. Every window is
-  modelled and lit, with the horizontal floor bands of the real facades.
+- **Both towers in 3D, clearly separate**, as the campaign artwork shows them:
+  - **Grand Opera Tower** (left): a bay of wide windows on its left; a curved two-storey crown
+    with the round oculus in an arched niche between round-capped pilasters; a glass-railed roof
+    terrace and a slim corner pier.
+  - **Main Tower** (right, a little taller): rounded bays stepping down its left flank; a recessed
+    window strip; a base block a little wider than the shaft; the S roundel at the top of its
+    front. The *SHERATON* sign with the official S roundel and wordmark is on its river side, as
+    in the hotel's line art. The marks are traced from the hotel's logo artwork, so the S is
+    exactly the brand's.
+  - **Podium** between them: five round windows over five small ones, three rows of ballroom
+    windows, a sloped diamond-lattice glass canopy over the lobby, and palms on the roof terrace.
+
+  Every window is modelled and lit, with the cream floor bands of the real facades.
 - **Burgundy → gold gradient**: facades run from deep burgundy at street level to gold at the
   crown, under a burgundy night sky.
 - **Christmas tree with lots of stars**: about 120 puffy gold star ornaments, a glowing star
@@ -35,8 +43,13 @@ H.264 + AAC, made for Reels, Stories and TikTok.
 | 2–4 s | From over Thủ Thiêm, the camera tilts down across the Saigon River to the Sheraton, whose windows light first, then the landmarks of Saigon one by one |
 | 4–22 s | A slow orbit around the Sheraton at the centre of the city, in true geography: across the river with Bitexco Financial Tower to the south; north past the Ba Son Bridge and Landmark 81; west past Notre-Dame Cathedral, the Central Post Office, City Hall and the Opera House; then over Bến Thành Market. Streets of lamps, moving traffic and boats on the river |
 | 15–27 s | Fine threads of gold light drift from every landmark and *gather above* the Sheraton, between its two towers |
-| 23–28 s | **GATHER ABOVE SAIGON** appears as the camera settles in front of both towers and the Christmas tree, Landmark 81 and the Ba Son Bridge on the skyline |
+| 23–28 s | **GATHER ABOVE SAIGON** appears as the camera comes down to eye level on Đồng Khởi, with Landmark 81 and the Ba Son Bridge on the skyline |
+| 28–32 s | End frame: the hotel's front, square-on as in its campaign artwork, with the Christmas tree to the right. Landmark 81 is hidden right behind the Grand Opera crown, as it is from that spot, and the Ba Son Bridge pylon shows in the gap between the towers |
 | 27–32 s | The Sheraton Saigon Grand Opera Hotel logo lockup; the carol ends on "…a happy New Year" |
+
+The campaign artwork's skyline (Bitexco on the left, Landmark 81 on the right) is artistic licence.
+From the hotel's front, Landmark 81 and the Ba Son Bridge are behind the hotel and Bitexco is
+behind the viewer, so the film keeps them where they really are.
 
 **Music**: an original arrangement of *We Wish You a Merry Christmas*, a traditional English
 carol in the public domain. It is synthesised from scratch by `music/compose.py` (music box,
@@ -126,10 +139,11 @@ FROM=20 TO=26 node render-film.js     # just one stretch of the timeline
 | Brand palette | `P` |
 | Facade burgundy → gold gradient | `WALL_STOPS` (world height → colour) |
 | Camera angle / framing | `CAM_POS`, `CAM_TARGET`, `?frame=` |
-| Tree size & position | `TREE` |
+| Tree size & position | `TREE` (the film has its own placement, to the right of the entrance) |
+| Tower heights and shapes | `FLOOR`, `LT`, `RT`, `PD` (Grand Opera Tower, Main Tower, podium) |
 | Dreamy look (softness, halation, grain, vignette) | `DreamPass` uniforms `uSoft`, `uHalation`, `uGrain`, `uVignette` |
 | Glow amount | `UnrealBloomPass(…, strength, radius, threshold)` |
-| Film camera path & timing | `shotKeys` in `film.js` (time → compass bearing, distance, height, look-at) |
+| Film camera path & timing | `shotKeys` in `film.js` (time → compass bearing, distance, height, look-at); the last two keys are the end frame |
 | Title & logo timing, wording | `TITLE_AT`, `LOGO_AT`, `drawLine('GATHER ABOVE', …)` in `film.js` |
 | Landmark positions (metres north / east of the hotel) | `MAP` in `landmarks.js` |
 | How much District 1 is compressed | `compress` in `landmarks.js` |

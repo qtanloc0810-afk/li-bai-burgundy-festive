@@ -163,9 +163,15 @@ export function setupFilm(ctx) {
     { t: 14.8, p: bearing(-30, 27, 12.5), q: T(C.x, 5.0, C.z) },         // cathedral and post office
     { t: 18.6, p: bearing(-75, 27, 11.5), q: T(C.x, 5.2, C.z) },         // City Hall, Opera House
     { t: 22.4, p: bearing(-108, 25, 10), q: T(C.x, 6.0, C.z) },          // over Bến Thành
-    { t: 26.2, p: bearing(-128, 21, 8), q: T(CROWN.x, 6.4, CROWN.z) },
-    { t: 29.2, p: T(C.x - 5.7, 4.8, 15.6), q: T(C.x - 0.4, 6.0, C.z) },  // hero: both towers from Đồng Khởi
-    { t: 32.0, p: T(C.x - 5.4, 4.9, 14.9), q: T(C.x - 0.4, 6.05, C.z) },
+    { t: 26.2, p: bearing(-120, 21, 8), q: T(CROWN.x, 6.4, CROWN.z) },
+    // come down to eye level while Landmark 81 is still clear of the Grand Opera Tower, so it never
+    // reads as a spire on the hotel as it passes behind the crown
+    { t: 27.8, p: T(-3.4, 4.45, 19.6), q: T(-0.2, 4.6, C.z) },
+    // End frame: the hotel's front from Đồng Khởi, level and square-on as in its campaign artwork.
+    // From here Landmark 81 stands right behind the Grand Opera crown and the Ba Son bridge pylon
+    // shows in the gap between the towers, as they do in reality.
+    { t: 29.2, p: T(-1.75, 4.12, 18.8), q: T(-0.1, 4.1, C.z) },
+    { t: 32.0, p: T(-1.5, 4.07, 17.5), q: T(-0.1, 4.07, C.z) },
   ];
   // Between two orbit keys, add in-betweens every <= 20 degrees on the true arc: a spline through
   // keys far apart cuts the chord inside the ring and can fly the camera through a landmark.

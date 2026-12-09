@@ -463,7 +463,10 @@ rim.position.set(-5, 10, -14);
 scene.add(rim);
 
 // Christmas tree placement (shared by the street-tree layout and the tree itself)
-const TREE = LAYOUT === 'left'
+// In the film it stands off to the right on Đồng Khởi, so the end frame (the hotel's front, as in its
+// campaign artwork) keeps the entrance, canopy and podium clear.
+const TREE = FILM ? { x: 2.3, z: 6.3, base: 0.4, height: 2.5, radius: 1.06 }
+  : LAYOUT === 'left'
   ? { x: -4.2, z: 5.85, base: 0.45, height: 3.2, radius: 1.38 }
   : { x: -0.55, z: 7.35, base: 0.45, height: 3.15, radius: 1.36 };
 
@@ -487,8 +490,8 @@ const CAP = [TRIM, TRIM, ROOF, ROOF, TRIM, TRIM]; // roof-level cornices: gold e
 const FLOOR = 0.365;
 const LT = { x0: -3.9, x1: -1.3, z0: -2.5, z1: 0, floors: 20 };
 LT.top = LT.floors * FLOOR;                       // 7.3
-const RT = { x0: 1.35, x1: 3.55, z0: -2.7, z1: 0, floors: 22 };
-RT.top = RT.floors * FLOOR;                       // 8.03
+const RT = { x0: 1.35, x1: 3.55, z0: -2.7, z1: 0, floors: 24 };
+RT.top = RT.floors * FLOOR;                       // 8.76: a little above the Grand Opera crown (8.33)
 const PD = { x0: -1.3, x1: 1.35, z0: -2.3, z1: 0.3, h: 2.75 };
 const HOTEL_CENTER = new THREE.Vector3(-0.2, 0, -1.3);   // between the towers (used by the film)
 const BAND = ['rgba(250,228,176,0.88)', 'rgba(150,92,28,0.62)'];
@@ -663,6 +666,18 @@ function curvedSlab(R, half, y, t, cx, cz) {
     cyl.rotation.y = Math.PI;                   // texture seam to the back
     building.add(cyl);
     building.add(curvedSlab(bay.r + 0.04, Math.PI, bay.top - 0.02, 0.07, bay.x, bay.z));
+  }
+
+  // Base block up to the podium roof, standing a little proud of the shaft and wider on the river side
+  {
+    const bx1 = x1 + 0.28, bz1 = z1 + 0.1, bh = PD.h, n = Math.floor(bh / FLOOR);
+    const bf = new Face(bx1 - x0, bh, 0, 300).wallGradient();
+    towerFloors(bf, n, [[0.47, 0.22], [1.36, 0.34], [1.92, 0.34]], { base: n, bandTo: n });
+    const bs = new Face(D + 0.1, bh, 0, 220).wallGradient();
+    towerFloors(bs, n, colsFor(D + 0.1, 4, 0.4), { base: n, bandTo: n });
+    const mBf = faceMaterial(bf), mBs = faceMaterial(bs);
+    building.add(box(x0, bx1, 0, bh, z0 + 0.3, bz1, [mBs, mBs, ROOF, ROOF, mBf, mBs]));
+    building.add(slab(x0 - 0.02, bx1 + 0.05, bh, bh + 0.07, z0 + 0.27, bz1 + 0.05));
   }
 }
 
