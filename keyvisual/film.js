@@ -159,9 +159,13 @@ export function setupFilm(ctx) {
   const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
   // ─── Camera path ─────────────────────────────────────────────────────────
-  const polar = (deg, r, y) => { const a = THREE.MathUtils.degToRad(deg); return new THREE.Vector3(C.x + Math.sin(a) * r, y, C.z + Math.cos(a) * r); };
+  const polar = (deg, r, y) => {
+    const a = THREE.MathUtils.degToRad(deg), v = new THREE.Vector3(C.x + Math.sin(a) * r, y, C.z + Math.cos(a) * r);
+    v.polar = [deg, r, y];
+    return v;
+  };
   const T = (x, y, z) => new THREE.Vector3(x, y, z);
-  const keys = [
+  const shotKeys = [
     { t: 0.0, p: polar(8, 48, 31), q: T(C.x + 6, 62, C.z - 40) },
     { t: 3.6, p: polar(0, 42, 25), q: T(C.x, 5, C.z) },
     { t: 7.2, p: polar(-38, 33, 17), q: T(C.x, 4.6, C.z) },
@@ -173,6 +177,19 @@ export function setupFilm(ctx) {
     { t: 29.2, p: T(-2.6, 5.0, 23.0), q: T(0.5, 6.0, -1.0) },
     { t: 32.0, p: T(-2.3, 5.1, 22.0), q: T(0.5, 6.05, -1.0) },
   ];
+  // Between two orbit keys, add in-betweens every <= 20 degrees on the true arc: a spline through
+  // keys far apart cuts the chord inside the ring and can fly the camera through a landmark.
+  const keys = [];
+  shotKeys.forEach((a, i) => {
+    keys.push(a);
+    const b = shotKeys[i + 1];
+    if (!b || !a.p.polar || !b.p.polar) return;
+    const steps = Math.ceil(Math.abs(b.p.polar[0] - a.p.polar[0]) / 20);
+    for (let k = 1; k < steps; k++) {
+      const f = k / steps, L = THREE.MathUtils.lerp;
+      keys.push({ t: L(a.t, b.t, f), p: polar(L(a.p.polar[0], b.p.polar[0], f), L(a.p.polar[1], b.p.polar[1], f), L(a.p.polar[2], b.p.polar[2], f)), q: a.q.clone().lerp(b.q, f) });
+    }
+  });
   const pCurve = new THREE.CatmullRomCurve3(keys.map((k) => k.p), false, 'centripetal');
   const qCurve = new THREE.CatmullRomCurve3(keys.map((k) => k.q), false, 'centripetal');
   const uAt = (t) => {

@@ -313,7 +313,7 @@ export function buildCity(ctx) {
   place('Notre-Dame Cathedral', cathedral(), -150, 19);
   place('Central Post Office', postOffice(), 172, 19.5, { yaw: 8 });
   place('Ben Thanh Market', benThanh(), 72, 15);
-  place('Bitexco Financial Tower', bitexco(), 128, 21);
+  place('Bitexco Financial Tower', bitexco(), 128, 34);
   place('Landmark 81', landmark81(), -168, 38);
 
   // halos: world-space points (they are added per landmark so the mirror copy follows)
