@@ -75,7 +75,9 @@ pip install opencv-python-headless numpy scipy
 cd src
 python3 run_reveal.py ../frames_reveal 2.8444444 3      # 240 frames at 2160x3840, 3 workers
 python3 tick_audio.py ../tick.wav 1.66 8.0
-ffmpeg -framerate 30 -i ../frames_reveal/f%04d.png -i ../tick.wav -c:v libx264 -crf 18 -preset slow \
-       -pix_fmt yuv420p -c:a aac -b:a 192k -shortest -movflags +faststart ../hai-bar-reveal-9x16-2160x3840.mp4
+ffmpeg -framerate 30 -i ../frames_reveal/f%04d.png -i ../tick.wav \
+       -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -c:v libx264 -crf 16 -preset slow \
+       -color_primaries bt709 -color_trc bt709 -colorspace bt709 \
+       -c:a aac -b:a 192k -shortest -movflags +faststart ../hai-bar-reveal-9x16-2160x3840.mp4
 ```
 For a quick half-resolution preview, use `python3 run_reveal.py ../preview 1.4222 4`.
