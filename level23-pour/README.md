@@ -27,13 +27,13 @@ Vertical 1080×1920 reel (13.0 s). The 8.1 s pour clip runs into an outro that g
 
 ## Swap in the real logo
 
-Use a transparent PNG, ideally at least 1500 px wide. If the file has no transparency, the script treats it as a light logo on a dark background.
+Use a transparent PNG, ideally at least 1500 px wide. If the file has no transparency, the script treats it as a light logo on a dark background. Any colour scheme comes out gold: darker parts of a multi-colour logo become a slightly deeper gold, so the logo keeps its internal contrast.
 
 ```bash
 python3 make_music.py /tmp/score_raw.wav     # only if you change the music
 python3 make_video.py SOURCE.mov out/liquid-gold_score.wav out/pour-reel_23-outro.mp4 \
-    --logo path/to/23-logo.png               # keep the logo's own colours
-#   --logo-tint gold                         # or re-colour it in the gold of the outro
+    --logo path/to/23-logo.png               # re-coloured in the outro's gold (default)
+#   --logo-tint keep                         # or keep the logo's own colours
 ```
 
 Preview single frames without encoding: `--preview 8.6,9.0,9.6,10.4`, which writes PNGs to `OUT_<time>.png`.

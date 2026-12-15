@@ -11,7 +11,7 @@ The outro grows out of the shot itself instead of cutting away:
  12.4s  fade to black, 13.0s end
 
 Usage:
-  python3 make_video.py SRC.mov MUSIC.wav OUT.mp4 [--logo logo.png] [--logo-tint gold|keep]
+  python3 make_video.py SRC.mov MUSIC.wav OUT.mp4 [--logo logo.png] [--logo-tint gold|keep]   (gold is the default)
 Without --logo a typographic "23" placeholder is drawn.
 """
 import argparse
@@ -350,7 +350,7 @@ def main():
     ap.add_argument("music")
     ap.add_argument("out")
     ap.add_argument("--logo")
-    ap.add_argument("--logo-tint", choices=["keep", "gold"], default="keep")
+    ap.add_argument("--logo-tint", choices=["keep", "gold"], default="gold")
     ap.add_argument("--preview", help="write PNG stills at these comma-separated times and exit")
     a = ap.parse_args()
 
